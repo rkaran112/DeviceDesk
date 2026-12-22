@@ -1,0 +1,221 @@
+# DeviceDesk
+
+A shared device inventory and checkout management system for software teams.
+
+## Problem
+
+Teams share test phones, tablets and laptops, and often track them in a spreadsheet. The same device gets promised to two people, returns are forgotten, and nobody knows who had a device last. DeviceDesk gives a team coordinator one place to manage devices, record checkouts and returns, and see what is overdue.
+
+## Features
+
+- **Dashboard:** live totals, recent activity and devices due in the next 7 days
+- **Inventory:** add, edit, delete, search and filter devices, with generated asset IDs
+- **Checkout:** assign an available device with a due date and purpose
+- **Return:** record the condition; damaged devices are held for maintenance until marked ready
+- **History:** every checkout, searchable and filterable by active, returned or overdue
+- **Double-checkout protection:** enforced by the database, not only by the UI
+
+## Technology
+
+| Part | Tools |
+|---|---|
+| Frontend | React 19, Vite 8, Tailwind CSS 4, React Router 7, Axios, Lucide icons |
+| Backend | Node.js, Express 5, Mongoose 9, MongoDB |
+| Testing | Vitest, Supertest, mongodb-memory-server |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React pages"] --> SVC["Service files (Axios)"]
+    SVC -->|"REST + JSON"| RT["Express routes"]
+    RT --> CT["Controllers"]
+    CT --> MD["Mongoose models"]
+    MD --> DB[("MongoDB")]
+    CT -.->|"errors"| EH["Error handler"]
+    EH -.->|"status + message"| SVC
+```
+
+## Database design
+
+**devices:** `assetId` (unique), `name`, `brand`, `category`, `serialNumber` (unique), `underMaintenance`, timestamps
+
+**checkouts:** `deviceId` (reference), `employeeName`, `employeeEmail`, `purpose`, `checkoutDate`, `dueDate`, `returnDate`, `returnCondition`, `remarks`, `status` (`active` or `returned`), timestamps
+
+A small `counters` collection holds the last asset number, so numbers are never reused.
+
+**Calculated, not stored.** A device is *checked out* if it has an active checkout, *in maintenance* if it is flagged, and otherwise *available*. A checkout is *overdue* if it is active and its due date has passed. Both are worked out on every read, so no background job is needed and they cannot disagree with the records.
+
+**Timezone.** Due dates use Indian Standard Time (UTC+05:30). A device is due at 23:59:59 IST on its due date. The rule is in `server/utils/dates.js`.
+
+### Preventing double checkouts
+
+If two people check out the same device at the same moment, both requests can see it as available before either one saves. Disabling a button cannot prevent this, because the requests come from different browsers.
+
+A partial unique index allows only one active checkout per device:
+
+```js
+checkoutSchema.index(
+  { deviceId: 1 },
+  { unique: true, partialFilterExpression: { status: 'active' } }
+);
+```
+
+MongoDB accepts one insert and rejects the other with error 11000, which the API returns as `409 This device has already been checked out.` The server builds the index before it accepts requests.
+
+### Keeping records consistent
+
+MongoDB transactions make a group of writes succeed or fail together. The local database script starts a one-member replica set so transactions work on one laptop.
+
+- **Checkout and delete** both write to the same device. Checkout increments the Mongoose version field and inserts a loan. Delete checks the history and removes only unused devices. If the operations overlap, MongoDB can retry the conflicting transaction with fresh data. The losing operation then sees a missing device (404) or existing history (409).
+- **Return** checks that the loan is active, closes it and flags damage in one transaction. A second return gets 409 and cannot change maintenance. A failed maintenance update leaves the loan active.
+- **Mark ready** clears maintenance only after the device has been returned.
+
+## Folder structure
+
+```
+DeviceDesk/
+  client/src/
+    components/   reusable UI and forms
+    pages/        one file per screen
+    services/     all API calls
+    utils/        dates, constants and hooks
+  server/
+    config/       environment and database connection
+    controllers/  request logic
+    middleware/   ID validation and error handling
+    models/       Mongoose schemas and indexes
+    routes/       URL definitions
+    scripts/      seed data and local database
+    tests/        integration tests
+    utils/        dates, status rules and search
+  screenshots/
+```
+
+## Setup
+
+You need Node.js 22.12 or newer.
+
+**1. Install**
+
+Open a terminal in the project root after cloning or extracting the project. Copy the example only on first setup. Keep an existing .env file.
+
+~~~bash
+cp .env.example .env
+npm ci --prefix server
+npm ci --prefix client
+~~~
+
+**2. Start MongoDB**
+
+Run this in a separate terminal from the project root. The first run downloads MongoDB. Leave the terminal open. Data persists in server/.data.
+
+~~~bash
+cd server
+npm run db
+~~~
+
+Transactions require a replica set. If upgrading from the previous local demo, stop the old database with Ctrl+C first, back up server/.data and run the command above. It starts a single member on port 27017 using the existing files. If using a separate MongoDB replica set or Atlas, set MONGODB_URI in .env and skip the local helper. A standalone server cannot run this version.
+
+**3. Add sample data** (new terminal from the project root)
+
+~~~bash
+cd server
+npm run seed
+~~~
+
+The script adds 12 devices and 10 checkouts to an empty database. It leaves existing records alone. The optional --reset flag deletes all DeviceDesk records and is intended only for a disposable demo database.
+
+**4. Run the app** (two terminals from the project root)
+
+```bash
+npm run dev --prefix server    # API on http://localhost:5001/api
+npm run dev --prefix client    # app on http://localhost:5173
+```
+
+### Environment variables
+
+One `.env` file in the project root serves both apps.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `PORT` | API port | `5001` |
+| `MONGODB_URI` | Database connection | `mongodb://127.0.0.1:27017/devicedesk` |
+| `CLIENT_URL` | The only origin CORS allows | `http://localhost:5173` |
+| `VITE_API_URL` | API address used by the browser | `http://localhost:5001/api` |
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/devices` | List devices; accepts `search`, `status`, `category` |
+| GET | `/api/devices/:id` | One device with its borrowing history |
+| POST | `/api/devices` | Add a device |
+| PUT | `/api/devices/:id` | Edit a device, or mark it ready with `{ "underMaintenance": false }` |
+| DELETE | `/api/devices/:id` | Delete a device that was never borrowed |
+| GET | `/api/checkouts` | List checkouts; accepts `search`, `status` |
+| POST | `/api/checkouts` | Check out a device |
+| PATCH | `/api/checkouts/:id/return` | Return a device |
+| GET | `/api/dashboard` | Totals, recent activity and upcoming returns |
+
+Success returns `{ "success": true, "data": ... }`. Failure returns `{ "success": false, "message": "..." }`, with an `errors` object for invalid fields.
+
+Status codes used: 200, 201, 400 (invalid input), 404 (not found), 409 (conflict), 413 (request too large) and 500.
+
+## Testing
+
+```bash
+cd server
+npm test
+cd ../client
+npm run build
+```
+
+The tests start their own temporary MongoDB replica set, so they never touch development data.
+
+**Result on 22 December 2026: 40 of 40 tests passed** (Node 22.17, Windows 11). They cover validation, duplicates, returns, overdue detection, maintenance, deletion rules, dashboard totals and error handling. One test sends two checkouts for the same device at once and confirms one 201, one 409 and a single active record. Other tests cover conflicting return conditions, rollback on failure, checkout during deletion, duplicate deletion, malformed inputs and missing device references.
+
+![Test results](screenshots/test-results.png)
+
+## Screenshots
+
+**Dashboard**
+![Dashboard](screenshots/dashboard.png)
+
+**Inventory**
+![Inventory](screenshots/inventory.png)
+
+**Checkout form**
+![Checkout form](screenshots/checkout-form.png)
+
+**Borrowing history**
+![Borrowing history](screenshots/borrowing-history.png)
+
+**Mobile inventory and history**
+<img src="screenshots/mobile-inventory.png" width="300" alt="Mobile inventory"> <img src="screenshots/mobile-history.png" width="300" alt="Mobile history showing transaction details">
+
+## Code0 development experience
+
+CodeZero AI IDE (frigga.code0) is installed. The checks below were run with Codex. CodeZero chat contributions and personal verification are pending.
+
+| Development activity | Problem encountered | CodeZero assistance | Independent check to perform | Verified project outcome |
+|---|---|---|---|---|
+| Schema validation | Invalid email domains were accepted | Pending | Try x@bad..com and a valid address | Malformed email returns 400 |
+| REST API | Unknown filters returned all records | Pending | Compare an invalid status with an empty status | Invalid returns 400, empty returns 200 |
+| React components | Phone layouts hid borrowing dates | Pending | Open Details in mobile history | Dates and remarks are available |
+| Debugging | Simultaneous writes could disagree | Pending | Explain the index and repeat conflicting returns | One checkout wins and only the winning return changes maintenance |
+| Tests and refactoring | Missing rollback coverage | Pending | Run the failed maintenance write test | The checkout stays active on failure |
+
+## Known limitations
+
+- There is no login. This is a local demonstration, so the API listens only on this computer. Do not expose it publicly.
+- Lists are not paginated, which suits a team inventory but not thousands of records.
+- The timezone is fixed to IST.
+- The frontend was checked manually in a browser and has no automated tests.
+
+## Future improvements
+
+- Coordinator login and an audit trail of who recorded each action
+- Pagination and CSV export
+- Extending the due date of an active checkout
+- Automated frontend tests for checkout and return

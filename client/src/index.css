@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-navy-900: #111c38;
+  --color-navy-800: #1c2a4d;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-sm text-slate-700 antialiased;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  /* Stop the page behind an open dialog from scrolling. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* Shared by every text input, select and textarea. */
+@utility control {
+  @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs
+    placeholder:text-slate-400 focus:border-indigo-500 focus:outline-2 focus:outline-offset-0
+    focus:outline-indigo-500/25 aria-invalid:border-red-500;
+}
+
+@utility card {
+  @apply rounded-lg border border-slate-200 bg-white shadow-xs;
+}

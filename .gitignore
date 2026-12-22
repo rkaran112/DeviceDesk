@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.local
+server/.data/
+coverage/
+*.log
+.DS_Store
+.vscode/
+.gstack/
+
+# Local review files and interview notes
+.shots/
+INTERVIEW_PREP.md
+CODE0_GUIDE.md
