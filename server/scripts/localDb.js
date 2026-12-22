@@ -11,6 +11,8 @@ fs.mkdirSync(dbPath, { recursive: true });
 
 console.log('Starting local MongoDB (the first run downloads it)...');
 const mongo = await MongoMemoryServer.create({
+  // On Windows let the helper handle Ctrl+C and shut down MongoDB once.
+  spawn: { detached: process.platform === 'win32', windowsHide: true },
   instance: { port, portGeneration: false, dbPath, replSet, storageEngine: 'wiredTiger', launchTimeout: 90_000 },
 });
 
