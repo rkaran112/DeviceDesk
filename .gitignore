@@ -8,8 +8,3 @@ coverage/
 .DS_Store
 .vscode/
 .gstack/
-
-# Local review files and interview notes
-.shots/
-INTERVIEW_PREP.md
-CODE0_GUIDE.md
