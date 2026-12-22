@@ -196,15 +196,17 @@ The tests start their own temporary MongoDB replica set, so they never touch dev
 
 ## Code0 development experience
 
-CodeZero AI IDE (frigga.code0) is installed. The checks below were run with Codex. CodeZero chat contributions and personal verification are pending.
+CodeZero AI IDE (`frigga.code0`) reviewed parts of this project in VS Code, using a free OpenRouter model. The first request failed because the default provider, Claude Code, needed its own sign-in. Switching to OpenRouter fixed that. Codex sent the prompts for the first four activities, including the follow-up, and described the code in each one. I sent the fifth, and CodeZero read the test and controller files itself. It did not edit any files.
 
-| Development activity | Problem encountered | CodeZero assistance | Independent check to perform | Verified project outcome |
+| Activity | What CodeZero said | Accepted | Rejected | Check and result |
 |---|---|---|---|---|
-| Schema validation | Invalid email domains were accepted | Pending | Try x@bad..com and a valid address | Malformed email returns 400 |
-| REST API | Unknown filters returned all records | Pending | Compare an invalid status with an empty status | Invalid returns 400, empty returns 200 |
-| React components | Phone layouts hid borrowing dates | Pending | Open Details in mobile history | Dates and remarks are available |
-| Debugging | Simultaneous writes could disagree | Pending | Explain the index and repeat conflicting returns | One checkout wins and only the winning return changes maintenance |
-| Tests and refactoring | Missing rollback coverage | Pending | Run the failed maintenance write test | The checkout stays active on failure |
+| [Schema validation](server/models/Checkout.js) | Traced four addresses correctly and pointed out that `o'brien@example.com` would be refused | Allowed apostrophes in the email rule | Nothing | Automated test: three malformed addresses return 400. Addresses with a plus sign and an apostrophe return 201. |
+| [REST API](server/controllers/checkoutController.js) | Explained why a blank filter is accepted and `banana` returns 400. Suggested testing the full error reply. | Added that assertion | Its expected message left out the word "filter" | The test uses the real message, `Invalid checkout status filter`, and passes. |
+| [React component](client/src/components/CheckoutTable.jsx) | Suggested a keyboard test and a separate label for each Details button | Added labels such as "Details for DD-0010, Fatima Khan" | Hiding Details on returned loans, because phones show the condition and remarks only there | Browser check at 375px: every label is different, and Enter opens the full record. |
+| [Concurrency](server/controllers/checkoutController.js) | Explained that the unique index is what stops double checkouts, but got two other races wrong. A follow-up with more detail about the transactions got a corrected answer: the second return is refused with 409. | No code change needed | Its claim that a Good return can overwrite a Damaged one. Its claim that a checkout during deletion can leave a loan without a device. In the follow-up, its advice to confirm a return by checking the device version, which returns never increase. | [Tests](server/tests) for both cases pass. The second return gets 409, and the device is kept if a checkout commits first. |
+| [Testing](server/tests/checkouts.test.js) | Explained that a failed maintenance write leaves the loan active and the device unchanged. Suggested also checking that the device version (`__v`) is 0. | No code change needed | The version check. Checkout already raises the version to 1, and a return never changes it. | Tried the suggestion in a temporary test. It failed with "expected 1 to be 0" although the rollback worked, so it was not added. |
+
+**Other AI tools:** Claude and Codex helped write the code, tests and documentation. They also ran the checks in this table.
 
 ## Known limitations
 
