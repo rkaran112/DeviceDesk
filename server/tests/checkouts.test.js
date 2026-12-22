@@ -101,12 +101,14 @@ describe('checking out a device', () => {
     await checkOut('507f1f77bcf86cd799439011').expect(404);
   });
 
-  it('rejects malformed email domains and local parts', async () => {
+  it('rejects malformed emails and accepts plus signs and apostrophes', async () => {
     const device = await addDevice();
     for (const employeeEmail of ['x@bad..com', 'x@-bad.com', 'x..y@example.com']) {
       await checkOut(device._id, { employeeEmail }).expect(400);
     }
     await checkOut(device._id, { employeeEmail: 'alex.qa+lab@example.org' }).expect(201);
+    const otherDevice = await addDevice();
+    await checkOut(otherDevice._id, { employeeEmail: "a.o'brien@example.org" }).expect(201);
   });
 
   it('rejects non-text borrower fields and remarks', async () => {
@@ -165,8 +167,15 @@ describe('returning a device', () => {
     const checkout = await addCheckout(device._id);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(Device, 'updateOne').mockRejectedValueOnce(new Error('Write failed'));
-    await returnDevice(checkout._id, { returnCondition: 'Damaged' }).expect(500);
-    expect((await Checkout.findById(checkout._id)).status).toBe('active');
+    await returnDevice(checkout._id, { returnCondition: 'Damaged', remarks: 'Cracked screen' }).expect(500);
+
+    const afterFailure = await Checkout.findById(checkout._id);
+    expect(afterFailure.status).toBe('active');
+    expect(afterFailure.returnDate).toBeNull();
+    expect(afterFailure.returnCondition).toBeUndefined();
+    expect(afterFailure.remarks).toBeUndefined();
+    expect((await Device.findById(device._id)).underMaintenance).toBe(false);
+
     await returnDevice(checkout._id, { returnCondition: 'Damaged' }).expect(200);
   });
 

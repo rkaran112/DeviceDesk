@@ -157,7 +157,8 @@ it('rejects invalid device field types on create and edit', async () => {
 });
 
 it('rejects unknown filters but accepts blank filters', async () => {
-  await api.get('/api/checkouts?status=banana').expect(400);
+  const invalid = await api.get('/api/checkouts?status=banana').expect(400);
+  expect(invalid.body).toEqual({ success: false, message: 'Invalid checkout status filter' });
   await api.get('/api/devices?status=typo').expect(400);
   await api.get('/api/devices?category=typo').expect(400);
   await api.get('/api/checkouts?status=').expect(200);

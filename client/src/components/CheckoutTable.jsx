@@ -66,7 +66,12 @@ export default function CheckoutTable({ checkouts, onReturn }) {
                 : `Returned ${formatDate(checkout.returnDate)}`}
             </span>
             <details className="mt-1 text-[13px] text-slate-600 xl:hidden">
-              <summary className="cursor-pointer font-medium text-indigo-700">Details</summary>
+              <summary
+                className="cursor-pointer font-medium text-indigo-700"
+                aria-label={`Details for ${checkout.device?.assetId ?? 'missing device'}, ${checkout.employeeName}`}
+              >
+                Details
+              </summary>
               <div className="mt-1 space-y-1 [overflow-wrap:anywhere]">
                 <p className="sm:hidden">{checkout.employeeEmail}</p>
                 <p>{checkout.purpose}</p>
