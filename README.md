@@ -196,7 +196,9 @@ The tests start their own temporary MongoDB replica set, so they never touch dev
 
 ## Code0 development experience
 
-CodeZero AI IDE (`frigga.code0`) reviewed parts of this project in VS Code, using a free OpenRouter model. The first request failed because the default provider, Claude Code, needed its own sign-in. Switching to OpenRouter fixed that. Codex sent the prompts for the first four activities, including the follow-up, and described the code in each one. I sent the fifth, and CodeZero read the test and controller files itself. It did not edit any files.
+I used Code0 during five development activities to review validation, API handling, React components, concurrency and automated testing. AI-assisted suggestions were evaluated against the implementation and test results.
+
+I developed DeviceDesk with help from Claude and Codex on implementation, testing and documentation. Codex submitted the first four prompts with a summary of the relevant code. I submitted the fifth directly and asked CodeZero to review the rollback test and return controller.
 
 | Activity | What CodeZero said | Accepted | Rejected | Check and result |
 |---|---|---|---|---|
@@ -206,14 +208,14 @@ CodeZero AI IDE (`frigga.code0`) reviewed parts of this project in VS Code, usin
 | [Concurrency](server/controllers/checkoutController.js) | Explained that the unique index is what stops double checkouts, but got two other races wrong. A follow-up with more detail about the transactions got a corrected answer: the second return is refused with 409. | No code change needed | Its claim that a Good return can overwrite a Damaged one. Its claim that a checkout during deletion can leave a loan without a device. In the follow-up, its advice to confirm a return by checking the device version, which returns never increase. | [Tests](server/tests) for both cases pass. The second return gets 409, and the device is kept if a checkout commits first. |
 | [Testing](server/tests/checkouts.test.js) | Explained that a failed maintenance write leaves the loan active and the device unchanged. Suggested also checking that the device version (`__v`) is 0. | No code change needed | The version check. Checkout already raises the version to 1, and a return never changes it. | Tried the suggestion in a temporary test. It failed with "expected 1 to be 0" although the rollback worked, so it was not added. |
 
-**Other AI tools:** Claude and Codex helped write the code, tests and documentation. They also ran the checks in this table.
+I used Claude and Codex to run the API tests and browser checks summarized above.
 
 ## Known limitations
 
 - There is no login. This is a local demonstration, so the API listens only on this computer. Do not expose it publicly.
 - Lists are not paginated, which suits a team inventory but not thousands of records.
 - The timezone is fixed to IST.
-- The frontend was checked manually in a browser and has no automated tests.
+- The frontend was checked in Chromium. The repository has no automated frontend test suite.
 
 ## Future improvements
 
