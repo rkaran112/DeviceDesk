@@ -7,17 +7,9 @@ const dbPath = path.join(import.meta.dirname, '../.data');
 const port = Number(process.env.MONGO_PORT || 27017);
 const host = '127.0.0.1:' + port;
 const replSet = 'devicedesk';
-fs.mkdirSync(dbPath, { recursive: true });
-
-console.log('Starting local MongoDB (the first run downloads it)...');
-const mongo = await MongoMemoryServer.create({
-  // On Windows let the helper handle Ctrl+C and shut down MongoDB once.
-  spawn: { detached: process.platform === 'win32', windowsHide: true },
-  instance: { port, portGeneration: false, dbPath, replSet, storageEngine: 'wiredTiger', launchTimeout: 90_000 },
-});
 
 // A replica set is needed for transactions. Its configuration persists in .data.
-async function startReplicaSet() {
+async function startReplicaSet(mongo) {
   const uri = mongo.getUri('devicedesk');
   const client = await mongoose.mongo.MongoClient.connect(uri, { directConnection: true });
   try {
@@ -37,17 +29,28 @@ async function startReplicaSet() {
   console.log('Keep this terminal open. Press Ctrl+C to stop.');
 }
 
-async function stop() {
-  await mongo.stop({ doCleanup: false });
+export async function startLocalDb() {
+  fs.mkdirSync(dbPath, { recursive: true });
+  console.log('Starting local MongoDB (the first run downloads it)...');
+  const mongo = await MongoMemoryServer.create({
+    // On Windows let the helper handle Ctrl+C and shut down MongoDB once.
+    spawn: { detached: process.platform === 'win32', windowsHide: true },
+    instance: { port, portGeneration: false, dbPath, replSet, storageEngine: 'wiredTiger', launchTimeout: 90_000 },
+  });
+
+  // Ctrl+C and the app launcher can both request shutdown.
+  let shutdown;
+  const stop = () => shutdown ??= mongo.stop({ doCleanup: false });
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  try {
+    await startReplicaSet(mongo);
+    return stop;
+  } catch (error) {
+    await stop();
+    throw error;
+  }
 }
 
-process.once('SIGINT', stop);
-process.once('SIGTERM', stop);
-
-try {
-  await startReplicaSet();
-} catch (error) {
-  console.error('Could not start MongoDB:', error.message);
-  await stop();
-  process.exitCode = 1;
-}
+// Keep "npm run db" available for running just the database.
+if (process.argv[1] === import.meta.filename) await startLocalDb();

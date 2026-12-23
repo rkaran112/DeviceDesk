@@ -81,6 +81,7 @@ MongoDB transactions make a group of writes succeed or fail together. The local 
 
 ```
 DeviceDesk/
+  dev.js          starts the development services together
   client/src/
     components/   reusable UI and forms
     pages/        one file per screen
@@ -100,44 +101,47 @@ DeviceDesk/
 
 ## Setup
 
-You need Node.js 22.12 or newer.
+Use Node.js 22.12 or newer. Run these commands from the project root.
 
-**1. Install**
+### First-time setup
 
-Open a terminal in the project root after cloning or extracting the project. Copy the example only on first setup. Keep an existing .env file.
+Skip the first line if you already have a `.env` file.
 
 ~~~bash
 cp .env.example .env
+npm ci
 npm ci --prefix server
 npm ci --prefix client
 ~~~
 
-**2. Start MongoDB**
-
-Run this in a separate terminal from the project root. The first run downloads MongoDB. Leave the terminal open. Data persists in server/.data.
+### Start the app
 
 ~~~bash
-cd server
-npm run db
+npm run dev
 ~~~
 
-Transactions require a replica set. If upgrading from the previous local demo, stop the old database with Ctrl+C first, back up server/.data and run the command above. It starts a single member on port 27017 using the existing files. If using a separate MongoDB replica set or Atlas, set MONGODB_URI in .env and skip the local helper. A standalone server cannot run this version.
+Open [DeviceDesk](http://localhost:5173) once the API and frontend are ready. Keep this terminal open. Press **Ctrl+C** once to stop the app and its local database. Data stays in `server/.data` between runs.
 
-**3. Add sample data** (new terminal from the project root)
+The first run may download MongoDB. If you previously started the services in separate terminals, stop them before using the new command.
+
+### Optional sample data
+
+For a first demo, leave the app running and run this once in another terminal from the project root. Refresh the dashboard afterward.
 
 ~~~bash
-cd server
 npm run seed
 ~~~
 
-The script adds 12 devices and 10 checkouts to an empty database. It leaves existing records alone. The optional --reset flag deletes all DeviceDesk records and is intended only for a disposable demo database.
+The seed script adds 12 devices and 10 checkouts to an empty database. It leaves existing records alone. Starting the app never resets or seeds the database.
 
-**4. Run the app** (two terminals from the project root)
+### How the single command works
 
-```bash
-npm run dev --prefix server    # API on http://localhost:5001/api
-npm run dev --prefix client    # app on http://localhost:5173
-```
+1. **Read the configuration.** The root [package.json](package.json) maps `npm run dev` to `node dev.js`. The [launcher](dev.js) reads `MONGODB_URI` through the server's [environment loader](server/config/env.js) and stops with setup instructions if it is missing.
+2. **Wait for MongoDB.** With the default URI, the launcher calls [`await startLocalDb()`](server/scripts/localDb.js). The helper starts MongoDB on port 27017, initializes a single-member replica set if needed and waits for it to accept writes. It returns a function that can stop that database.
+3. **Run both apps together.** `concurrently` starts `node --run dev` in two folders. In [server](server/package.json) this runs `node --watch server.js` on port 5001. In [client](client/package.json) it starts Vite on port 5173. The terminal labels their output `[api]` and `[web]`.
+4. **Stop everything together.** Ctrl+C stops both apps. If either command exits, `killOthersOn` stops the other. The launcher's `finally` block calls the local database's stop function, which preserves the files in `server/.data`.
+
+For Atlas or a separately managed replica set, set `MONGODB_URI` to its connection string. The launcher skips the local database for a custom URI. Transactions require a replica set or a sharded cluster.
 
 ### Environment variables
 
