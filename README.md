@@ -2,13 +2,11 @@
 
 A shared device inventory and checkout management system for software teams.
 
-## 40-second demo
+## Video Demo
 
 Follow a Galaxy S23 from checkout to a damaged return, then see how the team puts it back in service and finds the loan in history.
 
 [![DeviceDesk demo showing checkout, return, maintenance and borrowing history](demo/DeviceDesk.gif)](https://github.com/rkaran112/DeviceDesk/raw/refs/heads/main/demo/DeviceDesk.mp4)
-
-[Download the captioned MP4](https://github.com/rkaran112/DeviceDesk/raw/refs/heads/main/demo/DeviceDesk.mp4) · 40 seconds · 3 MB · No audio
 
 ## Problem
 
@@ -206,7 +204,7 @@ The tests start their own temporary MongoDB replica set, so they never touch dev
 
 I used Code0 during five development activities to review validation, API handling, React components, concurrency and automated testing. AI-assisted suggestions were evaluated against the implementation and test results.
 
-I developed DeviceDesk with help from Claude and Codex on implementation, testing and documentation. Codex submitted the first four prompts with a summary of the relevant code. I submitted the fifth directly and asked CodeZero to review the rollback test and return controller.
+I used Claude Code to create the initial project blueprint and then began developing the application. I performed manual testing and sought AI assistance in designing automated test cases. Codex submitted the first four prompts to CodeZero, along with summaries of the relevant code. I submitted the fifth prompt directly, asking CodeZero to review the rollback test and the return controller.
 
 | Activity | What CodeZero said | Accepted | Rejected | Check and result |
 |---|---|---|---|---|
@@ -215,19 +213,3 @@ I developed DeviceDesk with help from Claude and Codex on implementation, testin
 | [React component](client/src/components/CheckoutTable.jsx) | Suggested a keyboard test and a separate label for each Details button | Added labels such as "Details for DD-0010, Fatima Khan" | Hiding Details on returned loans, because phones show the condition and remarks only there | Browser check at 375px: every label is different, and Enter opens the full record. |
 | [Concurrency](server/controllers/checkoutController.js) | Explained that the unique index is what stops double checkouts, but got two other races wrong. A follow-up with more detail about the transactions got a corrected answer: the second return is refused with 409. | No code change needed | Its claim that a Good return can overwrite a Damaged one. Its claim that a checkout during deletion can leave a loan without a device. In the follow-up, its advice to confirm a return by checking the device version, which returns never increase. | [Tests](server/tests) for both cases pass. The second return gets 409, and the device is kept if a checkout commits first. |
 | [Testing](server/tests/checkouts.test.js) | Explained that a failed maintenance write leaves the loan active and the device unchanged. Suggested also checking that the device version (`__v`) is 0. | No code change needed | The version check. Checkout already raises the version to 1, and a return never changes it. | Tried the suggestion in a temporary test. It failed with "expected 1 to be 0" although the rollback worked, so it was not added. |
-
-I used Claude and Codex to run the API tests and browser checks summarized above.
-
-## Known limitations
-
-- There is no login. This is a local demonstration, so the API listens only on this computer. Do not expose it publicly.
-- Lists are not paginated, which suits a team inventory but not thousands of records.
-- The timezone is fixed to IST.
-- The frontend was checked in Chromium. The repository has no automated frontend test suite.
-
-## Future improvements
-
-- Coordinator login and an audit trail of who recorded each action
-- Pagination and CSV export
-- Extending the due date of an active checkout
-- Automated frontend tests for checkout and return
