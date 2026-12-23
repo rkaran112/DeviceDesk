@@ -2,6 +2,14 @@
 
 A shared device inventory and checkout management system for software teams.
 
+## 40-second demo
+
+Follow a Galaxy S23 from checkout to a damaged return, then see how the team puts it back in service and finds the loan in history.
+
+[![DeviceDesk demo showing checkout, return, maintenance and borrowing history](demo/DeviceDesk.gif)](https://github.com/rkaran112/DeviceDesk/raw/refs/heads/main/demo/DeviceDesk.mp4)
+
+[Download the captioned MP4](https://github.com/rkaran112/DeviceDesk/raw/refs/heads/main/demo/DeviceDesk.mp4) · 40 seconds · 3 MB · No audio
+
 ## Problem
 
 Teams share test phones, tablets and laptops, and often track them in a spreadsheet. The same device gets promised to two people, returns are forgotten, and nobody knows who had a device last. DeviceDesk gives a team coordinator one place to manage devices, record checkouts and returns, and see what is overdue.
