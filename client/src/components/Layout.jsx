@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { ArrowLeftRight, History, LayoutDashboard, Menu, MonitorSmartphone, X } from 'lucide-react';
+import { resetDemo } from '../services/api.js';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -64,6 +65,10 @@ export default function Layout() {
         </nav>
       </aside>
       <main className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3 bg-indigo-50 px-4 py-2 text-[13px] text-indigo-900 sm:px-6 lg:px-8">
+          <span><strong>Live demo</strong> · Sample data only. Changes stay in this tab.</span>
+          <button type="button" className="shrink-0 font-medium text-indigo-700 underline underline-offset-2" onClick={resetDemo}>Reset demo</button>
+        </div>
         <Outlet />
       </main>
     </div>

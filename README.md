@@ -1,5 +1,11 @@
 # DeviceDesk
 
+**GitHub Pages demo branch** · [Open the demo](https://rkaran112.github.io/DeviceDesk/) · [Full MERN project and setup](https://github.com/rkaran112/DeviceDesk/tree/main)
+
+This branch publishes a browser-only walkthrough of the React app. It uses sample data in session storage instead of calling an API. Use fictional details. Select **Reset demo** to start over. The Express, MongoDB and test instructions below describe the full project on `main`.
+
+For a demo update, run `npm ci --prefix client` and `npm run build --prefix client` on this branch and commit the generated `docs/` files.
+
 A shared device inventory and checkout management system for software teams.
 
 ## Video Demo
