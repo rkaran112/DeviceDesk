@@ -2,6 +2,10 @@
 
 A shared device inventory and checkout management system for software teams.
 
+**[Try the live demo](https://rkaran112.github.io/DeviceDesk/)** · [Run the full MERN app locally](#setup)
+
+The [GitHub Pages demo](https://github.com/rkaran112/DeviceDesk/tree/codex/pages-demo) uses sample records in your browser tab. Try a checkout and return, then select **Reset demo** to start over. Use fictional details. The local version uses Express and MongoDB for persistent storage.
+
 ## Video Demo
 
 Follow a Galaxy S23 from checkout to a damaged return, then see how the team puts it back in service and finds the loan in history.
